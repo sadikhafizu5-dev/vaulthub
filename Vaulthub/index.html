@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VaultHub - Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23ffffff'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Offline Detection Banner -->
+    <div id="offline-banner" class="hidden bg-amber-600/95 text-slate-950 px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-2 sticky top-0 z-50">
+        <i class="fa-solid fa-wifi"></i>
+        <span>You are currently offline. Viewing, uploading, and downloading files require an internet connection.</span>
+    </div>
+
+    <!-- Mobile Top Bar -->
+    <header class="lg:hidden bg-slate-950 border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <button type="button" onclick="toggleSidebar(true)" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200" aria-label="Open menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white text-sm">
+                    <i class="fa-solid fa-vault"></i>
+                </div>
+                <span class="font-bold text-white text-sm">VaultHub</span>
+            </div>
+        </div>
+        <button type="button" onclick="openUploadModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Upload</span>
+        </button>
+    </header>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden"></div>
+
+    <div class="flex-1 flex min-h-0">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-950 border-r border-slate-800 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="p-4 space-y-6">
+                <!-- Brand -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white text-lg">
+                            <i class="fa-solid fa-vault"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-bold text-white text-base leading-tight">VaultHub</h1>
+                            <span class="text-[11px] text-slate-400">Secure Storage</span>
+                        </div>
+                    </div>
+                    <button type="button" onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1" aria-label="Close menu">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Categories -->
+                <nav class="space-y-1 text-xs font-medium">
+                    <button type="button" data-category="All Files" onclick="selectCategory('All Files')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-blue-600 text-white text-left">
+                        <i class="fa-solid fa-folder-open w-4"></i>
+                        <span>All Files</span>
+                    </button>
+                    <button type="button" data-category="Academic Results" onclick="selectCategory('Academic Results')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800/70 text-left">
+                        <i class="fa-solid fa-graduation-cap w-4 text-amber-400"></i>
+                        <span>Academic Results</span>
+                    </button>
+                    <button type="button" data-category="CV & Work Certs" onclick="selectCategory('CV & Work Certs')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800/70 text-left">
+                        <i class="fa-solid fa-briefcase w-4 text-emerald-400"></i>
+                        <span>CV & Work Certs</span>
+                    </button>
+                    <button type="button" data-category="Photos & Media" onclick="selectCategory('Photos & Media')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800/70 text-left">
+                        <i class="fa-solid fa-images w-4 text-purple-400"></i>
+                        <span>Photos & Media</span>
+                    </button>
+                    <button type="button" data-category="Private Vault" onclick="selectCategory('Private Vault')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800/70 text-left">
+                        <i class="fa-solid fa-lock w-4 text-rose-400"></i>
+                        <span>Private Vault (PIN)</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Storage & User Footer -->
+            <div class="p-4 border-t border-slate-800 space-y-4">
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-400">Storage Used</span>
+                        <span id="storage-text" class="text-slate-200 font-semibold">0.00 MB / 500 MB</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="storage-bar" class="h-full bg-blue-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button" onclick="openProfileModal()" title="Edit Profile & Photo" class="flex items-center gap-2.5 min-w-0 text-left group flex-1">
+                        <div id="user-avatar-box" class="w-8 h-8 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 text-xs font-bold flex items-center justify-center shrink-0 overflow-hidden group-hover:border-blue-400 transition">
+                            <span id="user-initials">VH</span>
+                            <img id="user-avatar-img" src="" alt="Profile" class="hidden w-full h-full object-cover">
+                        </div>
+                        <div class="min-w-0">
+                            <p id="user-name" class="text-xs font-semibold text-white group-hover:text-blue-400 truncate transition">Loading...</p>
+                            <p id="user-email" class="text-[11px] text-slate-400 truncate"></p>
+                        </div>
+                    </button>
+                    <button type="button" onclick="openProfileModal()" title="Edit Profile" class="text-slate-400 hover:text-blue-400 p-2 rounded-lg hover:bg-slate-800 transition shrink-0">
+                        <i class="fa-solid fa-user-pen text-xs"></i>
+                    </button>
+                    <button type="button" onclick="handleSignOut()" title="Sign Out" class="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800 transition shrink-0">
+                        <i class="fa-solid fa-right-from-bracket text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0">
+            <!-- Top Search & Upload Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="relative flex-1 max-w-md">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="search-input" oninput="renderFiles()" placeholder="Search files by name..." class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500">
+                </div>
+                <button type="button" onclick="openUploadModal()" class="hidden lg:inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-lg">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Upload New File</span>
+                </button>
+            </div>
+
+            <!-- Section Header -->
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <h2 id="section-title" class="text-lg sm:text-xl font-bold text-white">All Saved Files</h2>
+                    <p id="section-subtitle" class="text-xs text-slate-400 mt-0.5">Manage your documents and certificates safely</p>
+                </div>
+                <span id="file-count" class="text-xs text-slate-400">0 files</span>
+            </div>
+
+            <!-- Private Vault Lock Gate -->
+            <div id="vault-lock-gate" class="hidden bg-slate-800/80 border border-slate-700 rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto text-lg">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h3 id="pin-gate-title" class="text-base font-bold text-white">Private Vault Locked</h3>
+                    <p id="pin-gate-desc" class="text-xs text-slate-400 mt-1">Enter your 4-to-6 digit Vault PIN to access private files.</p>
+                </div>
+                <form id="pin-form" onsubmit="handlePinSubmit(event)" class="space-y-3">
+                    <input type="password" id="pin-input" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="6" required placeholder="Enter PIN (4-6 digits)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-center text-sm tracking-widest text-white focus:outline-none focus:border-blue-500">
+                    <p id="pin-error" class="text-xs text-rose-400 min-h-[16px]"></p>
+                    <button type="submit" id="pin-submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 rounded-xl transition">Unlock Vault</button>
+                </form>
+                <button type="button" id="change-pin-btn" onclick="prepareResetPin()" class="hidden text-[11px] text-slate-400 hover:text-blue-400 underline">Change / Reset PIN</button>
+            </div>
+
+            <!-- Files Grid -->
+            <div id="files-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden bg-slate-800/50 border border-dashed border-slate-700 rounded-2xl p-10 text-center space-y-2">
+                <i class="fa-solid fa-folder-open text-3xl text-slate-500"></i>
+                <p class="text-sm font-semibold text-slate-300">No files found here</p>
+                <p class="text-xs text-slate-400">Upload a file or try another search or category.</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Upload Modal -->
+    <div id="upload-modal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Upload New File</h3>
+                <button type="button" onclick="closeUploadModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="upload-form" onsubmit="handleFileUpload(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Choose File</label>
+                    <input type="file" id="upload-file-input" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Category</label>
+                    <select id="upload-category" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                        <option value="Academic Results">Academic Results</option>
+                        <option value="CV & Work Certs">CV & Work Certs</option>
+                        <option value="Photos & Media">Photos & Media</option>
+                        <option value="Private Vault">Private Vault (PIN Protected)</option>
+                    </select>
+                </div>
+
+                <p id="upload-status" class="text-xs min-h-[18px]"></p>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-700">Cancel</button>
+                    <button type="submit" id="upload-submit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Upload File</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Rename File Modal -->
+    <div id="rename-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Rename File</h3>
+                <button type="button" onclick="closeRenameModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleRenameSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">New File Name</label>
+                    <input type="text" id="rename-input" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <p id="rename-status" class="text-xs min-h-[16px]"></p>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeRenameModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-700">Cancel</button>
+                    <button type="submit" id="rename-submit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Save Name</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Profile Edit Modal -->
+    <div id="profile-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Edit Profile</h3>
+                <button type="button" onclick="closeProfileModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleProfileSave(event)" class="space-y-4">
+                <div class="flex items-center gap-4">
+                    <div id="modal-avatar-preview" class="w-14 h-14 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold flex items-center justify-center overflow-hidden shrink-0">
+                        <span id="modal-avatar-initials">VH</span>
+                        <img id="modal-avatar-img" src="" alt="Preview" class="hidden w-full h-full object-cover">
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Profile Photo (Max 2 MB)</label>
+                        <input type="file" id="profile-photo-input" accept="image/png,image/jpeg,image/webp,image/gif" onchange="previewProfilePhoto(event)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-1.5 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+                    <input type="text" id="profile-name-input" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                </div>
+
+                <p id="profile-status" class="text-xs min-h-[16px]"></p>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeProfileModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-700">Cancel</button>
+                    <button type="submit" id="profile-save-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Save Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- File Preview / View Modal -->
+    <div id="preview-modal" class="fixed inset-0 bg-black/80 z-50 hidden items-center justify-center p-3 sm:p-6">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="preview-icon-badge" class="w-9 h-9 rounded-lg bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-file"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="preview-title" class="text-sm font-bold text-white truncate">File Preview</h3>
+                        <p id="preview-meta" class="text-[11px] text-slate-400 truncate"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="preview-download-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-medium text-white flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden sm:inline">Download</span>
+                    </a>
+                    <button type="button" onclick="closePreviewModal()" class="w-8 h-8 rounded-lg bg-slate-700/80 hover:bg-rose-600 text-slate-200 hover:text-white flex items-center justify-center transition" aria-label="Close preview">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="preview-body" class="flex-1 p-4 sm:p-6 overflow-auto flex items-center justify-center bg-slate-950/70 min-h-[260px]">
+                <p class="text-xs text-slate-400">Loading preview...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://jaynwuybeijxfurcyfkj.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY ="sb_publishable_y8kfEM4vzUJVaWmDhxzG-Q_nFy4cxjG";
+        const STORAGE_BUCKET = "vault-files";
+        const MAX_STORAGE_BYTES = 500 * 1024 * 1024;
+        const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+        let currentUser = null;
+        let allFiles = [];
+        let activeCategory = "All Files";
+        let privateVaultUnlocked = false;
+        let settingNewPin = false;
+        let renamingFileId = null;
+        let openMenuFileId = null;
+        let localStarMap = {};
+
+        function getStarStorageKey() {
+            return currentUser ? `vaulthub_stars_${currentUser.id}` : "vaulthub_stars_guest";
+        }
+
+        function getAvatarStorageKey() {
+            return currentUser ? `vaulthub_avatar_${currentUser.id}` : "vaulthub_avatar_guest";
+        }
+
+        function loadLocalStarMap() {
+            try {
+                localStarMap = JSON.parse(localStorage.getItem(getStarStorageKey()) || "{}");
+            } catch {
+                localStarMap = {};
+            }
+        }
+
+        function saveLocalStarMap() {
+            try {
+                localStorage.setItem(getStarStorageKey(), JSON.stringify(localStarMap));
+            } catch {}
+        }
+
+        function isFileStarred(file) {
+            if (typeof file.is_starred === "boolean") return file.is_starred;
+            return Boolean(localStarMap[String(file.id)]);
+        }
+
+        function updateOnlineStatus() {
+            const banner = document.getElementById("offline-banner");
+            banner.classList.toggle("hidden", navigator.onLine);
+        }
+
+        window.addEventListener("online", updateOnlineStatus);
+        window.addEventListener("offline", updateOnlineStatus);
+        updateOnlineStatus();
+
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest("[data-file-menu-wrapper]")) {
+                if (openMenuFileId !== null) {
+                    openMenuFileId = null;
+                    renderFiles();
+                }
+            }
+        });
+
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch(() => {});
+            });
+        }
+
+        function toggleSidebar(open) {
+            const sidebar = document.getElementById("sidebar");
+            const backdrop = document.getElementById("sidebar-backdrop");
+            if (open) {
+                sidebar.classList.remove("-translate-x-full");
+                backdrop.classList.remove("hidden");
+            } else {
+                sidebar.classList.add("-translate-x-full");
+                backdrop.classList.add("hidden");
+            }
+        }
+
+        function getInitialsFromName(name = "") {
+            return name
+                .split(" ")
+                .filter(Boolean)
+                .slice(0, 2)
+                .map(part => part[0].toUpperCase())
+                .join("") || "VH";
+        }
+
+        function applyUserProfileUI() {
+            if (!currentUser) return;
+            const fullName = currentUser.user_metadata?.full_name || currentUser.email.split("@")[0];
+            const initials = getInitialsFromName(fullName);
+            const savedAvatar = currentUser.user_metadata?.avatar_url || localStorage.getItem(getAvatarStorageKey()) || "";
+
+            document.getElementById("user-name").innerText = fullName;
+            document.getElementById("user-email").innerText = currentUser.email;
+            document.getElementById("user-initials").innerText = initials;
+
+            const avatarImg = document.getElementById("user-avatar-img");
+            const initialsSpan = document.getElementById("user-initials");
+            if (savedAvatar) {
+                avatarImg.src = savedAvatar;
+                avatarImg.classList.remove("hidden");
+                initialsSpan.classList.add("hidden");
+            } else {
+                avatarImg.src = "";
+                avatarImg.classList.add("hidden");
+                initialsSpan.classList.remove("hidden");
+            }
+        }
+
+        function openProfileModal() {
+            if (!currentUser) return;
+            const fullName = currentUser.user_metadata?.full_name || currentUser.email.split("@")[0];
+            const initials = getInitialsFromName(fullName);
+            const savedAvatar = currentUser.user_metadata?.avatar_url || localStorage.getItem(getAvatarStorageKey()) || "";
+
+            document.getElementById("profile-name-input").value = fullName;
+            document.getElementById("profile-photo-input").value = "";
+            document.getElementById("profile-status").innerText = "";
+            document.getElementById("modal-avatar-initials").innerText = initials;
+
+            const modalImg = document.getElementById("modal-avatar-img");
+            const modalInit = document.getElementById("modal-avatar-initials");
+            if (savedAvatar) {
+                modalImg.src = savedAvatar;
+                modalImg.classList.remove("hidden");
+                modalInit.classList.add("hidden");
+            } else {
+                modalImg.src = "";
+                modalImg.classList.add("hidden");
+                modalInit.classList.remove("hidden");
+            }
+
+            const modal = document.getElementById("profile-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById("profile-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function previewProfilePhoto(e) {
+            const file = e.target.files?.[0];
+            const statusEl = document.getElementById("profile-status");
+            if (!file) return;
+
+            if (file.size > MAX_AVATAR_BYTES) {
+                statusEl.innerHTML = `<span class="text-rose-400">Photo must be 2 MB or smaller.</span>`;
+                e.target.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                const modalImg = document.getElementById("modal-avatar-img");
+                const modalInit = document.getElementById("modal-avatar-initials");
+                modalImg.src = reader.result;
+                modalImg.classList.remove("hidden");
+                modalInit.classList.add("hidden");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleProfileSave(e) {
+            e.preventDefault();
+            const newName = document.getElementById("profile-name-input").value.trim();
+            const photoFile = document.getElementById("profile-photo-input").files?.[0];
+            const statusEl = document.getElementById("profile-status");
+            const btn = document.getElementById("profile-save-btn");
+
+            if (!newName) return;
+            btn.disabled = true;
+            statusEl.innerHTML = `<span class="text-blue-400">Saving profile...</span>`;
+
+            let avatarUrl = currentUser.user_metadata?.avatar_url || localStorage.getItem(getAvatarStorageKey()) || "";
+
+            if (photoFile) {
+                if (photoFile.size > MAX_AVATAR_BYTES) {
+                    btn.disabled = false;
+                    statusEl.innerHTML = `<span class="text-rose-400">Photo must be 2 MB or smaller.</span>`;
+                    return;
+                }
+
+                if (navigator.onLine) {
+                    const ext = getFileExtension(photoFile.name) || "jpg";
+                    const avatarPath = `${currentUser.id}/avatar.${ext}`;
+                    const { error: upErr } = await supabaseClient.storage
+                        .from(STORAGE_BUCKET)
+                        .upload(avatarPath, photoFile, { upsert: true });
+
+                    if (!upErr) {
+                        const { data: signed } = await supabaseClient.storage
+                            .from(STORAGE_BUCKET)
+                            .createSignedUrl(avatarPath, 60 * 60 * 24 * 30);
+                        if (signed?.signedUrl) {
+                            avatarUrl = signed.signedUrl;
+                        }
+                    }
+                }
+
+                if (!avatarUrl) {
+                    avatarUrl = await new Promise((resolve) => {
+                        const r = new FileReader();
+                        r.onload = () => resolve(r.result);
+                        r.readAsDataURL(photoFile);
+                    });
+                }
+
+                try {
+                    localStorage.setItem(getAvatarStorageKey(), avatarUrl);
+                } catch {}
+            }
+
+            if (navigator.onLine) {
+                const { data, error } = await supabaseClient.auth.updateUser({
+                    data: {
+                        full_name: newName,
+                        avatar_url: avatarUrl
+                    }
+                });
+                if (!error && data?.user) {
+                    currentUser = data.user;
+                } else {
+                    currentUser.user_metadata = {
+                        ...currentUser.user_metadata,
+                        full_name: newName,
+                        avatar_url: avatarUrl
+                    };
+                }
+            } else {
+                currentUser.user_metadata = {
+                    ...currentUser.user_metadata,
+                    full_name: newName,
+                    avatar_url: avatarUrl
+                };
+            }
+
+            btn.disabled = false;
+            applyUserProfileUI();
+            statusEl.innerHTML = `<span class="text-emerald-400">Profile updated!</span>`;
+            setTimeout(() => closeProfileModal(), 500);
+        }
+
+        async function initDashboard() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session?.user) {
+                window.location.href = "auth.html";
+                return;
+            }
+            currentUser = session.user;
+            loadLocalStarMap();
+            applyUserProfileUI();
+            await fetchFiles();
+        }
+
+        async function handleSignOut() {
+            await supabaseClient.auth.signOut();
+            window.location.href = "auth.html";
+        }
+
+        function selectCategory(category) {
+            activeCategory = category;
+            openMenuFileId = null;
+            toggleSidebar(false);
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                const isActive = btn.dataset.category === category;
+                btn.className = isActive
+                    ? "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-blue-600 text-white text-left"
+                    : "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800/70 text-left";
+            });
+
+            const titleMap = {
+                "All Files": ["All Saved Files", "Manage your documents and certificates safely"],
+                "Academic Results": ["Academic Results", "Transcripts, degrees, and exam records"],
+                "CV & Work Certs": ["CV & Work Certs", "Resumes, offer letters, and work certificates"],
+                "Photos & Media": ["Photos & Media", "Saved images and personal media"],
+                "Private Vault": ["Private Vault (PIN)", "PIN-protected confidential files"]
+            };
+
+            const [title, subtitle] = titleMap[category] || ["Files", ""];
+            document.getElementById("section-title").innerText = title;
+            document.getElementById("section-subtitle").innerText = subtitle;
+
+            renderFiles();
+        }
+
+        async function hashPin(pin) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(`${currentUser.id}:${pin}`);
+            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+            return Array.from(new Uint8Array(hashBuffer))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+        function configurePinGateUI() {
+            const hasPinHash = Boolean(currentUser?.user_metadata?.vault_pin_hash);
+            const titleEl = document.getElementById("pin-gate-title");
+            const descEl = document.getElementById("pin-gate-desc");
+            const btnEl = document.getElementById("pin-submit-btn");
+            const changeBtn = document.getElementById("change-pin-btn");
+            const errEl = document.getElementById("pin-error");
+
+            errEl.innerText = "";
+            document.getElementById("pin-input").value = "";
+
+            if (!hasPinHash || settingNewPin) {
+                titleEl.innerText = hasPinHash ? "Set New Vault PIN" : "Create Your Vault PIN";
+                descEl.innerText = "Choose a 4-to-6 digit PIN to lock your Private Vault.";
+                btnEl.innerText = "Save PIN & Unlock";
+                changeBtn.classList.add("hidden");
+            } else {
+                titleEl.innerText = "Private Vault Locked";
+                descEl.innerText = "Enter your 4-to-6 digit Vault PIN to access private files.";
+                btnEl.innerText = "Unlock Vault";
+                changeBtn.classList.remove("hidden");
+            }
+        }
+
+        function prepareResetPin() {
+            settingNewPin = true;
+            configurePinGateUI();
+        }
+
+        async function handlePinSubmit(e) {
+            e.preventDefault();
+            const pin = document.getElementById("pin-input").value.trim();
+            const errEl = document.getElementById("pin-error");
+            const btnEl = document.getElementById("pin-submit-btn");
+
+            if (!/^\d{4,6}$/.test(pin)) {
+                errEl.innerText = "PIN must be 4 to 6 digits.";
+                return;
+            }
+
+            btnEl.disabled = true;
+            errEl.innerText = "";
+
+            const newHash = await hashPin(pin);
+            const existingHash = currentUser?.user_metadata?.vault_pin_hash;
+
+            if (!existingHash || settingNewPin) {
+                const { data, error } = await supabaseClient.auth.updateUser({
+                    data: { vault_pin_hash: newHash }
+                });
+                btnEl.disabled = false;
+                if (error) {
+                    errEl.innerText = error.message;
+                    return;
+                }
+                if (data?.user) currentUser = data.user;
+                settingNewPin = false;
+                privateVaultUnlocked = true;
+                renderFiles();
+                return;
+            }
+
+            btnEl.disabled = false;
+            if (newHash === existingHash) {
+                privateVaultUnlocked = true;
+                renderFiles();
+            } else {
+                errEl.innerText = "Incorrect PIN. Please try again.";
+            }
+        }
+
+        async function fetchFiles() {
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from("files")
+                .select("*")
+                .eq("user_id", currentUser.id)
+                .order("created_at", { ascending: false });
+
+            if (!error && data) {
+                allFiles = data;
+                updateStorageUsage();
+                renderFiles();
+            }
+        }
+
+        function updateStorageUsage() {
+            const totalBytes = allFiles.reduce((sum, f) => sum + (Number(f.file_size) || 0), 0);
+            const usedMB = (totalBytes / (1024 * 1024)).toFixed(2);
+            const pct = Math.min(100, (totalBytes / MAX_STORAGE_BYTES) * 100);
+
+            document.getElementById("storage-text").innerText = `${usedMB} MB / 500 MB`;
+            document.getElementById("storage-bar").style.width = `${pct}%`;
+        }
+
+        function getFileExtension(filename = "") {
+            const parts = filename.toLowerCase().split(".");
+            return parts.length > 1 ? parts.pop() : "";
+        }
+
+        function getFileBadge(filename = "") {
+            const ext = getFileExtension(filename);
+            if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+                return { icon: "fa-image", color: "text-purple-400 bg-purple-500/15" };
+            }
+            if (ext === "pdf") {
+                return { icon: "fa-file-pdf", color: "text-rose-400 bg-rose-500/15" };
+            }
+            if (["doc", "docx"].includes(ext)) {
+                return { icon: "fa-file-word", color: "text-blue-400 bg-blue-500/15" };
+            }
+            if (["xls", "xlsx", "csv"].includes(ext)) {
+                return { icon: "fa-file-excel", color: "text-emerald-400 bg-emerald-500/15" };
+            }
+            return { icon: "fa-file", color: "text-slate-300 bg-slate-700/60" };
+        }
+
+        function formatFileSize(bytes = 0) {
+            const num = Number(bytes) || 0;
+            if (num < 1024) return `${num} B`;
+            if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+            return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function toggleFileMenu(fileId, event) {
+            event.stopPropagation();
+            openMenuFileId = String(openMenuFileId) === String(fileId) ? null : String(fileId);
+            renderFiles();
+        }
+
+        async function toggleStarFile(fileId) {
+            openMenuFileId = null;
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            const nextState = !isFileStarred(file);
+            localStarMap[String(fileId)] = nextState;
+            saveLocalStarMap();
+            file.is_starred = nextState;
+            renderFiles();
+
+            if (navigator.onLine) {
+                await supabaseClient
+                    .from("files")
+                    .update({ is_starred: nextState })
+                    .eq("id", file.id)
+                    .eq("user_id", currentUser.id);
+            }
+        }
+
+        function openRenameModal(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to rename files.");
+                return;
+            }
+
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            renamingFileId = file.id;
+            document.getElementById("rename-input").value = file.file_name || "";
+            document.getElementById("rename-status").innerText = "";
+
+            const modal = document.getElementById("rename-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeRenameModal() {
+            renamingFileId = null;
+            const modal = document.getElementById("rename-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function handleRenameSubmit(e) {
+            e.preventDefault();
+            if (!renamingFileId || !navigator.onLine) return;
+
+            const newName = document.getElementById("rename-input").value.trim();
+            const statusEl = document.getElementById("rename-status");
+            const btn = document.getElementById("rename-submit-btn");
+
+            if (!newName) return;
+
+            btn.disabled = true;
+            statusEl.innerHTML = `<span class="text-blue-400">Saving new name...</span>`;
+
+            const { error } = await supabaseClient
+                .from("files")
+                .update({ file_name: newName })
+                .eq("id", renamingFileId)
+                .eq("user_id", currentUser.id);
+
+            btn.disabled = false;
+
+            if (error) {
+                statusEl.innerHTML = `<span class="text-rose-400">${escapeHtml(error.message)}</span>`;
+                return;
+            }
+
+            const target = allFiles.find(f => String(f.id) === String(renamingFileId));
+            if (target) target.file_name = newName;
+
+            renderFiles();
+            closeRenameModal();
+        }
+
+        async function sendCopyFile(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to send a copy.");
+                return;
+            }
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            try {
+                const signedUrl = await getSignedFileUrl(file.file_path, 300);
+                if (navigator.share) {
+                    try {
+                        await navigator.share({
+                            title: file.file_name,
+                            text: `Copy of ${file.file_name} from VaultHub`,
+                            url: signedUrl
+                        });
+                        return;
+                    } catch {}
+                }
+                await downloadFile(fileId);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function shareFileLink(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to generate a share link.");
+                return;
+            }
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            try {
+                const signedUrl = await getSignedFileUrl(file.file_path, 900);
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(signedUrl);
+                    alert(`Temporary share link (valid for 15 minutes) copied for "${file.file_name}".`);
+                } else {
+                    prompt("Copy temporary share link (valid for 15 minutes):", signedUrl);
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function renderFiles() {
+            const gridEl = document.getElementById("files-grid");
+            const emptyEl = document.getElementById("empty-state");
+            const lockGateEl = document.getElementById("vault-lock-gate");
+            const countEl = document.getElementById("file-count");
+            const searchQuery = document.getElementById("search-input").value.trim().toLowerCase();
+
+            if (activeCategory === "Private Vault" && !privateVaultUnlocked) {
+                gridEl.innerHTML = "";
+                emptyEl.classList.add("hidden");
+                lockGateEl.classList.remove("hidden");
+                countEl.innerText = "Locked";
+                configurePinGateUI();
+                return;
+            }
+
+            lockGateEl.classList.add("hidden");
+
+            const filtered = allFiles
+                .filter(file => {
+                    const matchesCategory = activeCategory === "All Files"
+                        ? file.category !== "Private Vault"
+                        : file.category === activeCategory;
+                    const matchesSearch = !searchQuery || (file.file_name || "").toLowerCase().includes(searchQuery);
+                    return matchesCategory && matchesSearch;
+                })
+                .sort((a, b) => Number(isFileStarred(b)) - Number(isFileStarred(a)));
+
+            countEl.innerText = `${filtered.length} ${filtered.length === 1 ? "file" : "files"}`;
+
+            if (filtered.length === 0) {
+                gridEl.innerHTML = "";
+                emptyEl.classList.remove("hidden");
+                return;
+            }
+
+            emptyEl.classList.add("hidden");
+
+            gridEl.innerHTML = filtered.map(file => {
+                const badge = getFileBadge(file.file_name);
+                const starred = isFileStarred(file);
+                const menuOpen = String(openMenuFileId) === String(file.id);
+
+                return `
+                    <div class="relative bg-slate-800/80 border ${starred ? "border-amber-500/40" : "border-slate-700/80"} hover:border-slate-600 rounded-xl p-4 flex items-center justify-between gap-2 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-lg ${badge.color} flex items-center justify-center shrink-0 text-sm">
+                                <i class="fa-solid ${badge.icon}"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    ${starred ? `<i class="fa-solid fa-star text-amber-400 text-[10px] shrink-0"></i>` : ""}
+                                    <p class="text-xs font-semibold text-white truncate" title="${escapeHtml(file.file_name)}">${escapeHtml(file.file_name)}</p>
+                                </div>
+                                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(file.category || "General")} • ${formatFileSize(file.file_size)}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0" data-file-menu-wrapper>
+                            <button type="button" onclick="openFilePreview('${file.id}')" title="View / Preview" class="p-2 rounded-lg text-slate-300 hover:text-blue-400 hover:bg-slate-700/70 transition">
+                                <i class="fa-solid fa-eye text-xs"></i>
+                            </button>
+
+                            <button type="button" onclick="toggleFileMenu('${file.id}', event)" title="More Actions" class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/70 transition" aria-label="More actions">
+                                <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+                            </button>
+
+                            <div class="${menuOpen ? "block" : "hidden"} absolute right-3 top-12 z-20 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1.5 text-xs">
+                                <button type="button" onclick="toggleStarFile('${file.id}')" class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="${starred ? "fa-solid text-amber-400" : "fa-regular text-slate-400"} fa-star w-3.5"></i>
+                                    <span>${starred ? "Unstar / Unpin" : "Star / Pin"}</span>
+                                </button>
+                                <button type="button" onclick="openRenameModal('${file.id}')" class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-pen w-3.5 text-cyan-400"></i>
+                                    <span>Rename</span>
+                                </button>
+                                <button type="button" onclick="sendCopyFile('${file.id}')" class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-paper-plane w-3.5 text-indigo-400"></i>
+                                    <span>Send Copy</span>
+                                </button>
+                                <button type="button" onclick="shareFileLink('${file.id}')" class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-share-nodes w-3.5 text-blue-400"></i>
+                                    <span>Share Link</span>
+                                </button>
+                                <button type="button" onclick="downloadFile('${file.id}')" class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-download w-3.5 text-emerald-400"></i>
+                                    <span>Download</span>
+                                </button>
+                                <div class="my-1 border-t border-slate-800"></div>
+                                <button type="button" onclick="deleteFile('${file.id}')" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-slate-800 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-trash w-3.5"></i>
+                                    <span>Delete</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function escapeHtml(text = "") {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        async function getSignedFileUrl(filePath, expiresIn = 120) {
+            const { data, error } = await supabaseClient.storage
+                .from(STORAGE_BUCKET)
+                .createSignedUrl(filePath, expiresIn);
+
+            if (error || !data?.signedUrl) {
+                throw new Error(error?.message || "Could not generate file link.");
+            }
+            return data.signedUrl;
+        }
+
+        async function openFilePreview(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to preview files.");
+                return;
+            }
+
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            const modal = document.getElementById("preview-modal");
+            const titleEl = document.getElementById("preview-title");
+            const metaEl = document.getElementById("preview-meta");
+            const bodyEl = document.getElementById("preview-body");
+            const dlLink = document.getElementById("preview-download-link");
+            const badgeEl = document.getElementById("preview-icon-badge");
+
+            const badge = getFileBadge(file.file_name);
+            badgeEl.className = `w-9 h-9 rounded-lg ${badge.color} flex items-center justify-center shrink-0`;
+            badgeEl.innerHTML = `<i class="fa-solid ${badge.icon}"></i>`;
+
+            titleEl.innerText = file.file_name || "File Preview";
+            metaEl.innerText = `${file.category || "General"} • ${formatFileSize(file.file_size)}`;
+            dlLink.href = "#";
+            bodyEl.innerHTML = `
+                <div class="text-center space-y-2 py-8">
+                    <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-400"></i>
+                    <p class="text-xs text-slate-400">Preparing file preview...</p>
+                </div>
+            `;
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            try {
+                const signedUrl = await getSignedFileUrl(file.file_path, 300);
+                dlLink.href = signedUrl;
+                dlLink.setAttribute("download", file.file_name || "file");
+
+                const ext = getFileExtension(file.file_name);
+
+                if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+                    bodyEl.innerHTML = `
+                        <img src="${signedUrl}" alt="${escapeHtml(file.file_name)}" class="max-h-[68vh] max-w-full rounded-xl object-contain shadow-lg">
+                    `;
+                } else if (ext === "pdf") {
+                    bodyEl.innerHTML = `
+                        <iframe src="${signedUrl}" title="${escapeHtml(file.file_name)}" class="w-full h-[68vh] rounded-xl border border-slate-700 bg-white"></iframe>
+                    `;
+                } else {
+                    bodyEl.innerHTML = `
+                        <div class="text-center max-w-sm space-y-4 py-6">
+                            <div class="w-16 h-16 rounded-2xl ${badge.color} flex items-center justify-center mx-auto text-2xl">
+                                <i class="fa-solid ${badge.icon}"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="text-sm font-bold text-white break-all">${escapeHtml(file.file_name)}</h4>
+                                <p class="text-xs text-slate-400">Direct in-browser preview is not available for <span class="text-slate-200 font-semibold">.${escapeHtml(ext || "file")}</span> documents.</p>
+                            </div>
+                            <a href="${signedUrl}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(file.file_name)}" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+                                <i class="fa-solid fa-download"></i>
+                                <span>Download to View</span>
+                            </a>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                bodyEl.innerHTML = `
+                    <div class="text-center space-y-2 py-8">
+                        <i class="fa-solid fa-triangle-exclamation text-2xl text-rose-400"></i>
+                        <p class="text-xs text-rose-300">${escapeHtml(err.message)}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function closePreviewModal() {
+            const modal = document.getElementById("preview-modal");
+            const bodyEl = document.getElementById("preview-body");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            bodyEl.innerHTML = "";
+        }
+
+        async function downloadFile(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to download files.");
+                return;
+            }
+
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            try {
+                const signedUrl = await getSignedFileUrl(file.file_path, 120);
+                const link = document.createElement("a");
+                link.href = signedUrl;
+                link.download = file.file_name || "download";
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function deleteFile(fileId) {
+            openMenuFileId = null;
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to delete files.");
+                return;
+            }
+
+            const file = allFiles.find(f => String(f.id) === String(fileId));
+            if (!file) return;
+
+            const confirmed = confirm(`Delete "${file.file_name}" permanently?`);
+            if (!confirmed) return;
+
+            await supabaseClient.storage.from(STORAGE_BUCKET).remove([file.file_path]);
+            const { error } = await supabaseClient.from("files").delete().eq("id", file.id).eq("user_id", currentUser.id);
+
+            if (!error) {
+                allFiles = allFiles.filter(f => String(f.id) !== String(fileId));
+                updateStorageUsage();
+                renderFiles();
+            }
+        }
+
+        function openUploadModal() {
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                alert("You are offline. Connect to the internet to upload files.");
+                return;
+            }
+
+            const modal = document.getElementById("upload-modal");
+            document.getElementById("upload-status").innerText = "";
+            document.getElementById("upload-form").reset();
+
+            if (activeCategory !== "All Files") {
+                document.getElementById("upload-category").value = activeCategory;
+            }
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeUploadModal() {
+            const modal = document.getElementById("upload-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function handleFileUpload(e) {
+            e.preventDefault();
+            if (!navigator.onLine) {
+                updateOnlineStatus();
+                return;
+            }
+
+            const fileInput = document.getElementById("upload-file-input");
+            const category = document.getElementById("upload-category").value;
+            const statusEl = document.getElementById("upload-status");
+            const submitBtn = document.getElementById("upload-submit-btn");
+
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const currentTotal = allFiles.reduce((sum, f) => sum + (Number(f.file_size) || 0), 0);
+            if (currentTotal + file.size > MAX_STORAGE_BYTES) {
+                statusEl.innerHTML = `<span class="text-rose-400">Storage limit (500 MB) exceeded.</span>`;
+                return;
+            }
+
+            submitBtn.disabled = true;
+            statusEl.innerHTML = `<span class="text-blue-400">Uploading file...</span>`;
+
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const filePath = `${currentUser.id}/${Date.now()}_${safeName}`;
+
+            const { error: uploadError } = await supabaseClient.storage
+                .from(STORAGE_BUCKET)
+                .upload(filePath, file);
+
+            if (uploadError) {
+                submitBtn.disabled = false;
+                statusEl.innerHTML = `<span class="text-rose-400">${escapeHtml(uploadError.message)}</span>`;
+                return;
+            }
+
+            const { error: dbError } = await supabaseClient.from("files").insert({
+                user_id: currentUser.id,
+                file_name: file.name,
+                file_path: filePath,
+                file_size: file.size,
+                category
+            });
+
+            submitBtn.disabled = false;
+
+            if (dbError) {
+                statusEl.innerHTML = `<span class="text-rose-400">${escapeHtml(dbError.message)}</span>`;
+                return;
+            }
+
+            statusEl.innerHTML = `<span class="text-emerald-400">Uploaded successfully!</span>`;
+            await fetchFiles();
+            setTimeout(() => {
+                closeUploadModal();
+            }, 600);
+        }
+
+        initDashboard();
+    </script>
+</body>
+</html>

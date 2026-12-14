@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VaultHub - Sign In / Register</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23ffffff'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4">
+
+    <div class="flex-1 flex items-center justify-center py-4">
+        <div class="w-full max-w-md bg-slate-800 border border-slate-700 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+            <!-- Brand Header -->
+            <div class="flex items-center justify-center gap-3">
+                <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-blue-600 text-white font-bold text-xl">
+                    <i class="fa-solid fa-vault"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white text-xl leading-tight">VaultHub</h1>
+                    <span class="text-xs text-slate-400">Secure Document &amp; File Vault</span>
+                </div>
+            </div>
+
+            <!-- Mode Switcher (Sign In / Register) -->
+            <div id="mode-tabs" class="grid grid-cols-2 bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs font-semibold">
+                <button type="button" id="tab-signin" onclick="switchAuthMode('signin')" class="py-2 rounded-lg bg-blue-600 text-white transition">Sign In</button>
+                <button type="button" id="tab-register" onclick="switchAuthMode('register')" class="py-2 rounded-lg text-slate-400 hover:text-white transition">Register</button>
+            </div>
+
+            <!-- Sign In / Register Form -->
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div id="fullname-group" class="hidden">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+                    <input type="text" id="full-name" placeholder="e.g. Sadik Hafizu" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+                    <input type="email" id="auth-email" required placeholder="you@example.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-300">Password</label>
+                        <button type="button" id="btn-forgot-password" onclick="showForgotPasswordForm()" class="text-[11px] text-blue-400 hover:text-blue-300 font-medium">Forgot Password?</button>
+                    </div>
+                    <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <p id="auth-message" class="text-xs min-h-[18px]"></p>
+
+                <button type="submit" id="auth-submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 rounded-lg transition shadow-lg">Sign In</button>
+            </form>
+
+            <!-- Forgot Password Request Form -->
+            <form id="forgot-form" onsubmit="handleForgotPassword(event)" class="space-y-4 hidden">
+                <div>
+                    <h2 class="text-sm font-bold text-white">Reset Your Password</h2>
+                    <p class="text-xs text-slate-400 mt-1">Enter your registered email to receive a password reset link.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+                    <input type="email" id="reset-email" required placeholder="you@example.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <p id="forgot-message" class="text-xs min-h-[18px]"></p>
+
+                <button type="submit" id="forgot-submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 rounded-lg transition">Send Reset Link</button>
+
+                <button type="button" onclick="backToSignIn()" class="w-full text-xs text-slate-400 hover:text-white py-1">Back to Sign In</button>
+            </form>
+
+            <!-- Set New Password Form (After Clicking Email Reset Link) -->
+            <form id="update-password-form" onsubmit="handleUpdatePassword(event)" class="space-y-4 hidden">
+                <div>
+                    <h2 class="text-sm font-bold text-white">Create New Password</h2>
+                    <p class="text-xs text-slate-400 mt-1">Email verified. Enter your new password below.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">New Password</label>
+                    <input type="password" id="new-password" required minlength="6" placeholder="At least 6 characters" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Confirm New Password</label>
+                    <input type="password" id="confirm-new-password" required minlength="6" placeholder="Repeat new password" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <p id="update-password-message" class="text-xs min-h-[18px]"></p>
+
+                <button type="submit" id="update-password-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2.5 rounded-lg transition">Save New Password</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Minimal Footer -->
+    <footer class="w-full max-w-md mx-auto pt-2 pb-1 text-center text-[11px] text-slate-400 flex items-center justify-center gap-4">
+        <span>© 2026 VaultHub</span>
+        <button type="button" onclick="openInfoModal('about')" class="hover:text-blue-400 underline underline-offset-2">About Us</button>
+        <button type="button" onclick="openInfoModal('contact')" class="hover:text-blue-400 underline underline-offset-2">Contact Us</button>
+    </footer>
+
+    <!-- About / Contact Modal -->
+    <div id="info-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="info-modal-title" class="text-base font-bold text-white">About VaultHub</h3>
+                <button type="button" onclick="closeInfoModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- About Content -->
+            <div id="about-content" class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <p><strong class="text-white">VaultHub</strong> is a digital document and file storage workspace designed to help users organize academic results, CVs, work certificates, photos, and private records in one place.</p>
+                <p>Files are stored per user account with category organization and a PIN-protected <strong class="text-white">Private Vault</strong> for extra confidentiality.</p>
+            </div>
+
+            <!-- Contact Content -->
+            <div id="contact-content" class="hidden space-y-3">
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Experiencing a missing file, upload issue, or account problem? Reach support at <span id="support-email-display" class="text-blue-400 font-semibold">sadikhafizu5@gmail.com</span> or send a message directly below.
+                </p>
+                <form id="contact-support-form" onsubmit="handleSupportSubmit(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Your Name</label>
+                        <input type="text" id="support-name" name="name" required placeholder="Enter your name" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Your Email (Optional)</label>
+                        <input type="email" id="support-user-email" name="email" placeholder="user@example.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Issue Type</label>
+                        <select id="support-issue" name="issue_type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                            <option value="Missing or Unreadable File">Missing or Unreadable File</option>
+                            <option value="Upload or Preview Problem">Upload or Preview Problem</option>
+                            <option value="Account / PIN / Password Help">Account / PIN / Password Help</option>
+                            <option value="General Feedback">General Feedback</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Message / File Details</label>
+                        <textarea id="support-message" name="message" rows="3" required placeholder="Include file name, approximate date, or what happened..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+                    <p id="support-status" class="text-xs min-h-[16px]"></p>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="copySupportSummary()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-medium text-white">Copy Details</button>
+                        <button type="submit" id="support-submit-btn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white">Send Message</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://jaynwuybeijxfurcyfkj.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_y8kfEM4vzUJVaWmDhxzG-Q_nFy4cxjG";
+        const SUPPORT_EMAIL = "sadikhafizu5@gmail.com";
+        const FORMSPREE_ENDPOINT = "https://formspree.io/f/myejjwao";
+
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+        const RESET_FLAG_KEY = "vaulthub_reset_pending";
+        let authMode = "signin";
+        let isRecoveryFlow = false;
+
+        document.getElementById("support-email-display").innerText = SUPPORT_EMAIL;
+
+        function openInfoModal(tab) {
+            const modal = document.getElementById("info-modal");
+            const titleEl = document.getElementById("info-modal-title");
+            const aboutEl = document.getElementById("about-content");
+            const contactEl = document.getElementById("contact-content");
+
+            document.getElementById("support-status").innerText = "";
+
+            if (tab === "contact") {
+                titleEl.innerText = "Contact VaultHub Support";
+                aboutEl.classList.add("hidden");
+                contactEl.classList.remove("hidden");
+            } else {
+                titleEl.innerText = "About VaultHub";
+                contactEl.classList.add("hidden");
+                aboutEl.classList.remove("hidden");
+            }
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeInfoModal() {
+            const modal = document.getElementById("info-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function buildSupportSummary() {
+            const name = document.getElementById("support-name").value.trim();
+            const userEmail = document.getElementById("support-user-email").value.trim();
+            const issue = document.getElementById("support-issue").value;
+            const message = document.getElementById("support-message").value.trim();
+            return `Name: ${name}\nUser Email: ${userEmail || "Not provided"}\nIssue: ${issue}\nDetails: ${message}`;
+        }
+
+        async function copySupportSummary() {
+            const statusEl = document.getElementById("support-status");
+            const summary = buildSupportSummary();
+            try {
+                await navigator.clipboard.writeText(summary);
+                statusEl.innerHTML = `<span class="text-emerald-400">Support details copied. You can paste and send them to ${SUPPORT_EMAIL}.</span>`;
+            } catch {
+                statusEl.innerHTML = `<span class="text-amber-400">Could not copy automatically. Send details to ${SUPPORT_EMAIL}.</span>`;
+            }
+        }
+
+        async function handleSupportSubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById("support-name").value.trim();
+            const userEmail = document.getElementById("support-user-email").value.trim();
+            const issue = document.getElementById("support-issue").value;
+            const message = document.getElementById("support-message").value.trim();
+            const statusEl = document.getElementById("support-status");
+            const submitBtn = document.getElementById("support-submit-btn");
+
+            if (!FORMSPREE_ENDPOINT || FORMSPREE_ENDPOINT.includes("YOUR_FORM_ID_HERE")) {
+                statusEl.innerHTML = `<span class="text-amber-400">Add your Formspree form URL in FORMSPREE_ENDPOINT so messages deliver directly to ${SUPPORT_EMAIL}.</span>`;
+                return;
+            }
+
+            submitBtn.disabled = true;
+            statusEl.innerHTML = `<span class="text-blue-400">Sending message directly to ${SUPPORT_EMAIL}...</span>`;
+
+            try {
+                const payload = {
+                    name,
+                    email: userEmail || SUPPORT_EMAIL,
+                    issue_type: issue,
+                    message,
+                    _subject: `VaultHub Support: ${issue} - ${name}`
+                };
+
+                const response = await fetch(FORMSPREE_ENDPOINT, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                submitBtn.disabled = false;
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    const errText = errData?.errors?.[0]?.message || "Could not send message. Please try again.";
+                    statusEl.innerHTML = `<span class="text-rose-400">${errText}</span>`;
+                    return;
+                }
+
+                statusEl.innerHTML = `<span class="text-emerald-400">Message sent! Delivered to ${SUPPORT_EMAIL}.</span>`;
+                document.getElementById("contact-support-form").reset();
+            } catch {
+                submitBtn.disabled = false;
+                statusEl.innerHTML = `<span class="text-rose-400">Network error while sending message. Check your connection and try again.</span>`;
+            }
+        }
+
+        function hasRecoveryParam() {
+            const urlText = `${window.location.hash || ""}&${window.location.search || ""}`.toLowerCase();
+            return (
+                urlText.includes("type=recovery") ||
+                urlText.includes("recovery") ||
+                urlText.includes("access_token=") ||
+                urlText.includes("code=")
+            );
+        }
+
+        function isResetPending() {
+            return hasRecoveryParam() || sessionStorage.getItem(RESET_FLAG_KEY) === "1" || isRecoveryFlow;
+        }
+
+        function hideAllForms() {
+            document.getElementById("mode-tabs").classList.add("hidden");
+            document.getElementById("auth-form").classList.add("hidden");
+            document.getElementById("forgot-form").classList.add("hidden");
+            document.getElementById("update-password-form").classList.add("hidden");
+        }
+
+        function switchAuthMode(mode) {
+            isRecoveryFlow = false;
+            sessionStorage.removeItem(RESET_FLAG_KEY);
+            authMode = mode;
+            const tabSignin = document.getElementById("tab-signin");
+            const tabRegister = document.getElementById("tab-register");
+            const fullnameGroup = document.getElementById("fullname-group");
+            const forgotBtn = document.getElementById("btn-forgot-password");
+            const submitBtn = document.getElementById("auth-submit-btn");
+            const msgEl = document.getElementById("auth-message");
+
+            msgEl.innerText = "";
+            document.getElementById("mode-tabs").classList.remove("hidden");
+            document.getElementById("auth-form").classList.remove("hidden");
+            document.getElementById("forgot-form").classList.add("hidden");
+            document.getElementById("update-password-form").classList.add("hidden");
+
+            if (mode === "register") {
+                tabRegister.className = "py-2 rounded-lg bg-blue-600 text-white transition";
+                tabSignin.className = "py-2 rounded-lg text-slate-400 hover:text-white transition";
+                fullnameGroup.classList.remove("hidden");
+                forgotBtn.classList.add("hidden");
+                submitBtn.innerText = "Create Account";
+            } else {
+                tabSignin.className = "py-2 rounded-lg bg-blue-600 text-white transition";
+                tabRegister.className = "py-2 rounded-lg text-slate-400 hover:text-white transition";
+                fullnameGroup.classList.add("hidden");
+                forgotBtn.classList.remove("hidden");
+                submitBtn.innerText = "Sign In";
+            }
+        }
+
+        function showForgotPasswordForm() {
+            hideAllForms();
+            document.getElementById("forgot-form").classList.remove("hidden");
+            document.getElementById("forgot-message").innerText = "";
+            const currentEmail = document.getElementById("auth-email").value.trim();
+            if (currentEmail) {
+                document.getElementById("reset-email").value = currentEmail;
+            }
+        }
+
+        function backToSignIn() {
+            if (window.history.replaceState) {
+                window.history.replaceState(null, "", window.location.pathname);
+            }
+            switchAuthMode("signin");
+        }
+
+        function showUpdatePasswordForm() {
+            isRecoveryFlow = true;
+            sessionStorage.setItem(RESET_FLAG_KEY, "1");
+            hideAllForms();
+            document.getElementById("update-password-form").classList.remove("hidden");
+            document.getElementById("update-password-message").innerText = "";
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            sessionStorage.removeItem(RESET_FLAG_KEY);
+            isRecoveryFlow = false;
+
+            const msgEl = document.getElementById("auth-message");
+            const submitBtn = document.getElementById("auth-submit-btn");
+            const email = document.getElementById("auth-email").value.trim();
+            const password = document.getElementById("auth-password").value;
+            const fullName = document.getElementById("full-name").value.trim();
+
+            submitBtn.disabled = true;
+            msgEl.innerHTML = `<span class="text-blue-400">Please wait...</span>`;
+
+            if (authMode === "register") {
+                const { error } = await supabaseClient.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: { full_name: fullName || email.split("@")[0] }
+                    }
+                });
+                submitBtn.disabled = false;
+                if (error) {
+                    msgEl.innerHTML = `<span class="text-rose-400">${error.message}</span>`;
+                    return;
+                }
+                msgEl.innerHTML = `<span class="text-emerald-400">Registration successful! Check your email to confirm your account before signing in.</span>`;
+                return;
+            }
+
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            submitBtn.disabled = false;
+            if (error) {
+                msgEl.innerHTML = `<span class="text-rose-400">${error.message}</span>`;
+                return;
+            }
+            window.location.href = "index.html";
+        }
+
+        async function handleForgotPassword(e) {
+            e.preventDefault();
+            const msgEl = document.getElementById("forgot-message");
+            const btn = document.getElementById("forgot-submit-btn");
+            const email = document.getElementById("reset-email").value.trim();
+
+            btn.disabled = true;
+            msgEl.innerHTML = `<span class="text-blue-400">Sending reset link...</span>`;
+
+            sessionStorage.setItem(RESET_FLAG_KEY, "1");
+
+            const redirectTo = `${window.location.origin}${window.location.pathname}`;
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+
+            btn.disabled = false;
+            if (error) {
+                msgEl.innerHTML = `<span class="text-rose-400">${error.message}</span>`;
+                return;
+            }
+
+            msgEl.innerHTML = `<span class="text-emerald-400">Reset link sent! Check your email inbox or spam folder.</span>`;
+        }
+
+        async function handleUpdatePassword(e) {
+            e.preventDefault();
+            const msgEl = document.getElementById("update-password-message");
+            const btn = document.getElementById("update-password-btn");
+            const newPass = document.getElementById("new-password").value;
+            const confirmPass = document.getElementById("confirm-new-password").value;
+
+            if (newPass !== confirmPass) {
+                msgEl.innerHTML = `<span class="text-rose-400">Passwords do not match.</span>`;
+                return;
+            }
+
+            btn.disabled = true;
+            msgEl.innerHTML = `<span class="text-blue-400">Updating password...</span>`;
+
+            const { error } = await supabaseClient.auth.updateUser({ password: newPass });
+            btn.disabled = false;
+
+            if (error) {
+                msgEl.innerHTML = `<span class="text-rose-400">${error.message}</span>`;
+                return;
+            }
+
+            isRecoveryFlow = false;
+            sessionStorage.removeItem(RESET_FLAG_KEY);
+            msgEl.innerHTML = `<span class="text-emerald-400">Password updated successfully! Redirecting to Sign In...</span>`;
+            setTimeout(() => {
+                backToSignIn();
+            }, 1500);
+        }
+
+        supabaseClient.auth.onAuthStateChange((event) => {
+            if (event === "PASSWORD_RECOVERY" || isResetPending()) {
+                showUpdatePasswordForm();
+            }
+        });
+
+        async function initAuthPage() {
+            if (isResetPending()) {
+                showUpdatePasswordForm();
+                return;
+            }
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session?.user && !isResetPending()) {
+                window.location.href = "index.html";
+            }
+        }
+
+        initAuthPage();
+    </script>
+</body>
+</html>
